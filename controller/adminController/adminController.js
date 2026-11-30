@@ -343,14 +343,22 @@ const updateVendorSubscription = async (req, res) => {
     }
 
     // If the subscription is true and subscriptionleft is 30, calculate the new subscription end date
-    if (subscription === "true" && subscriptionleft === 30) {
+    if (subscription === "true" && (subscriptionleft === 30 || subscriptionleft === "30")) {
       const today = new Date();
-      let subscriptionEndDate;
+      today.setHours(0, 0, 0, 0);
+      let isExpired = true;
+      if (vendor.subscriptionenddate) {
+        const existingEnd = new Date(vendor.subscriptionenddate);
+        existingEnd.setHours(23, 59, 59, 999);
+        if (!isNaN(existingEnd.getTime()) && existingEnd >= today) {
+          isExpired = false;
+        }
+      }
 
-      // If subscriptionenddate is missing, set it
-      if (!vendor.subscriptionenddate) {
-        subscriptionEndDate = new Date(today.setDate(today.getDate() + 30)); // Add 30 days to the current date
-        vendor.subscriptionenddate = subscriptionEndDate.toISOString().split('T')[0]; // Format to YYYY-MM-DD
+      if (!vendor.subscriptionenddate || isExpired) {
+        const subscriptionEndDate = new Date(today);
+        subscriptionEndDate.setDate(subscriptionEndDate.getDate() + 30);
+        vendor.subscriptionenddate = subscriptionEndDate.toISOString().split('T')[0];
       }
     }
 

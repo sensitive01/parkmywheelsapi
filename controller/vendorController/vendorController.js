@@ -468,28 +468,40 @@ const addExtraDaysToSubscription = async (req, res) => {
       return res.status(400).json({ message: "Valid number of extra days is required" });
     }
 
-    const vendor = await vendorModel.findById(vendorId);
+    let vendor = await vendorModel.findOne({ vendorId });
+    if (!vendor && mongoose.Types.ObjectId.isValid(vendorId)) {
+      vendor = await vendorModel.findById(vendorId);
+    }
     if (!vendor) {
       return res.status(404).json({ message: "Vendor not found" });
     }
 
-    // Update subscription left
-    const currentDaysLeft = parseInt(vendor.subscriptionleft || 0);
-    const newDaysLeft = currentDaysLeft + parseInt(extraDays);
-    vendor.subscriptionleft = newDaysLeft.toString();
-
-    // Update subscription end date
     const today = new Date();
-    let subscriptionEndDate;
+    today.setHours(0, 0, 0, 0);
 
-    if (!vendor.subscriptionenddate) {
-      subscriptionEndDate = new Date(today.setDate(today.getDate() + newDaysLeft));
-    } else {
-      subscriptionEndDate = new Date(vendor.subscriptionenddate);
-      subscriptionEndDate.setDate(subscriptionEndDate.getDate() + parseInt(extraDays));
+    // Determine the base date from which to add extra days:
+    // If vendor has an existing subscriptionenddate that is STILL ACTIVE (today or in the future),
+    // extend from that future date.
+    // If the subscription is missing or ALREADY EXPIRED (in the past), start fresh from today!
+    let baseDate = new Date(today);
+
+    if (vendor.subscriptionenddate) {
+      const existingEndDate = new Date(vendor.subscriptionenddate);
+      existingEndDate.setHours(23, 59, 59, 999);
+      if (!isNaN(existingEndDate.getTime()) && existingEndDate >= today) {
+        baseDate = new Date(vendor.subscriptionenddate);
+      }
     }
 
+    const subscriptionEndDate = new Date(baseDate);
+    subscriptionEndDate.setDate(subscriptionEndDate.getDate() + parseInt(extraDays, 10));
+
     vendor.subscriptionenddate = subscriptionEndDate.toISOString().split('T')[0];
+
+    // Calculate actual days left from today to the new subscription end date
+    const diffTime = subscriptionEndDate.getTime() - today.getTime();
+    const daysFromToday = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    vendor.subscriptionleft = Math.max(parseInt(extraDays, 10), daysFromToday);
 
     // ✅ Set subscription to true
     vendor.subscription = "true";
