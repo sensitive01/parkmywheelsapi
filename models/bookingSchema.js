@@ -22,6 +22,10 @@ const bookingSchema = new mongoose.Schema(
     amount: {
       type: String,
     },
+    discountAmount: {
+      type: String,
+      default: "0",
+    },
     hour: {
       type: String,
     },

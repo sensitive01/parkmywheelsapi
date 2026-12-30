@@ -987,6 +987,7 @@ exports.machinecreatebooking = async (req, res) => {
       vendorId,
       vendorName,
       amount,
+      discountAmount = "0",
       hour,
       personName,
       mobileNumber,
@@ -1083,6 +1084,8 @@ exports.machinecreatebooking = async (req, res) => {
     const roundedAmount = Math.ceil(cappedRaw);
     bookingAmount = roundedAmount.toFixed(2);
     totalAmount = bookingAmount;
+    const parsedDiscount = Math.max(0, parseFloat(discountAmount) || 0);
+    const savedDiscountAmount = parsedDiscount > 0 ? String(parsedDiscount) : "0";
 
     // (debug logs removed)
 
@@ -1272,6 +1275,7 @@ exports.machinecreatebooking = async (req, res) => {
       vendorId,
       vendorName,
       amount: bookingAmount,
+      discountAmount: savedDiscountAmount,
       totalamout: totalAmount,
       gstamout: gstAmount,
       handlingfee: handlingFee,
@@ -1866,6 +1870,7 @@ exports.vendorcreateBooking = async (req, res) => {
       vendorId,
       vendorName,
       amount,
+      discountAmount = "0",
       hour,
       personName,
       mobileNumber,
@@ -1962,6 +1967,8 @@ exports.vendorcreateBooking = async (req, res) => {
     const roundedAmount = Math.ceil(cappedRaw);
     bookingAmount = roundedAmount.toFixed(2);
     totalAmount = bookingAmount;
+    const parsedDiscount = Math.max(0, parseFloat(discountAmount) || 0);
+    const savedDiscountAmount = parsedDiscount > 0 ? String(parsedDiscount) : "0";
 
     // (debug logs removed)
 
@@ -2114,6 +2121,7 @@ exports.vendorcreateBooking = async (req, res) => {
       vendorId,
       vendorName,
       amount: bookingAmount,
+      discountAmount: savedDiscountAmount,
       totalamout: totalAmount,
       gstamout: gstAmount,
       handlingfee: handlingFee,
@@ -4811,7 +4819,7 @@ exports.calculateExitCharges = async (req, res) => {
       Booking.findById(id, {
         vendorId: 1, userid: 1, vehicleType: 1, sts: 1, bookType: 1,
         parkedDate: 1, parkedTime: 1, parkingDate: 1, parkingTime: 1,
-        amount: 1, allCharges: 1, invoiceid: 1, status: 1,
+        amount: 1, discountAmount: 1, allCharges: 1, invoiceid: 1, status: 1,
         isValet: 1, valetCharge: 1
       }).lean(),
       Gstfee.findOne({}, { gst: 1, handlingfee: 1 }).lean()
@@ -4852,6 +4860,7 @@ exports.calculateExitCharges = async (req, res) => {
       bookType: booking.bookType || '',
       vehicleType,
       amount: booking.amount || '0',
+      discountAmount: booking.discountAmount || '0',
       maxCap,
       maxBikeAmount: vendor?.maxBikeAmount || '0',
       maxCarAmount: vendor?.maxCarAmount || '0',
@@ -5095,7 +5104,7 @@ exports.fastExitData = async (req, res) => {
       Booking.findById(bookingId, {
         vendorId: 1, userid: 1, vehicleType: 1, sts: 1, bookType: 1,
         parkedDate: 1, parkedTime: 1, parkingDate: 1, parkingTime: 1,
-        amount: 1, allCharges: 1, invoiceid: 1, status: 1,
+        amount: 1, discountAmount: 1, allCharges: 1, invoiceid: 1, status: 1,
         isValet: 1, valetCharge: 1,
       }).lean(),
       Gstfee.findOne({}, { gst: 1, handlingfee: 1 }).lean(),
@@ -5137,6 +5146,7 @@ exports.fastExitData = async (req, res) => {
       bookType: booking.bookType || '',
       vehicleType,
       amount: booking.amount || '0',
+      discountAmount: booking.discountAmount || '0',
       maxCap,
       maxBikeAmount: vendor?.maxBikeAmount || '0',
       maxCarAmount: vendor?.maxCarAmount || '0',
