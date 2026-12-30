@@ -1745,7 +1745,10 @@ const UpdateVendorDataByAdmin = async (req, res) => {
       maxCarBaseAmount,
       maxCarValetOption,
       valetCharge,
-      valetEnabled
+      valetEnabled,
+      fosEnabled,
+      fosProviders,
+      boomBarrierEnabled
     } = req.body;
 
     if (!vendorId) {
@@ -1792,6 +1795,38 @@ const UpdateVendorDataByAdmin = async (req, res) => {
     }
     if (valetEnabled !== undefined) {
       updateData.valetEnabled = valetEnabled === 'true' || valetEnabled === true;
+    }
+
+    if (fosEnabled !== undefined) {
+      updateData.fosEnabled = fosEnabled === 'true' || fosEnabled === true;
+    }
+
+    if (boomBarrierEnabled !== undefined) {
+      updateData.boomBarrierEnabled = boomBarrierEnabled === 'true' || boomBarrierEnabled === true;
+    }
+
+    if (fosProviders !== undefined) {
+      let parsedProviders = [];
+      if (Array.isArray(fosProviders)) {
+        parsedProviders = fosProviders;
+      } else if (typeof fosProviders === 'string') {
+        try {
+          const parsed = JSON.parse(fosProviders);
+          parsedProviders = Array.isArray(parsed) ? parsed : [];
+        } catch {
+          parsedProviders = fosProviders.split(',');
+        }
+      }
+      const seen = new Set();
+      updateData.fosProviders = parsedProviders
+        .map(p => String(p || '').trim())
+        .filter(p => {
+          if (!p) return false;
+          const key = p.toLowerCase();
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
     }
 
     if (customerPaymentEnabled !== undefined) {

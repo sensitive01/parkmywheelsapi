@@ -6243,9 +6243,11 @@ exports.updateBooking = async (req, res) => {
 
 exports.updateBookingAmountAndHour = async (req, res) => {
   try {
-    const { amount, hour, gstamout, totalamout, handlingfee, paymentMode } = req.body;
+    const { amount, hour, gstamout, totalamout, handlingfee, paymentMode, isFos, fosProvider } = req.body;
+    const cleanFosProvider = String(fosProvider || "").trim();
+    const fosActive = isFos === true || isFos === "true" || Boolean(cleanFosProvider);
 
-    if (amount === undefined || hour === undefined) {
+    if ((!fosActive && amount === undefined) || hour === undefined) {
       return res.status(400).json({ error: "Amount and hour are required" });
     }
 
@@ -6325,7 +6327,25 @@ exports.updateBookingAmountAndHour = async (req, res) => {
     const exitvehicletime = `${hours}:${minutes} ${ampm}`; // Format: "HH:MM AM/PM"
 
     // Update booking fields
-    booking.amount = roundedAmount.toFixed(2);
+    if (fosActive) {
+      booking.amount = "0.00";
+      booking.gstamout = "0.00";
+      booking.totalamout = "0.00";
+      booking.handlingfee = "0.00";
+      booking.releasefee = "0.00";
+      booking.recievableamount = "0.00";
+      booking.payableamout = "0.00";
+      booking.isFos = true;
+      booking.fosProvider = cleanFosProvider;
+      if (req.file) {
+        const fosImageUrl = await uploadImage(req.file.buffer, "bookings/fos-proofs");
+        booking.fosProofImage = fosImageUrl;
+      }
+    } else {
+      booking.amount = roundedAmount.toFixed(2);
+      booking.isFos = false;
+      booking.fosProvider = "";
+    }
     booking.hour = hour;
     booking.exitvehicledate = exitvehicledate;
     booking.exitvehicletime = exitvehicletime.toUpperCase(); // Standardize to uppercase AM/PM
@@ -6341,18 +6361,20 @@ exports.updateBookingAmountAndHour = async (req, res) => {
       booking.paymentMode = booking.paymentMode || "Cash";
     }
 
-    // Optional fields
-    if (roundedGstAmount !== undefined)
-      booking.gstamout = roundedGstAmount.toFixed(2);
-    if (roundedTotalAmount !== undefined)
-      booking.totalamout = roundedTotalAmount.toFixed(2);
-    if (handlingfee !== undefined)
-      booking.handlingfee = parseFloat(handlingfee).toFixed(2);
+    if (!fosActive) {
+      // Optional fields
+      if (roundedGstAmount !== undefined)
+        booking.gstamout = roundedGstAmount.toFixed(2);
+      if (roundedTotalAmount !== undefined)
+        booking.totalamout = roundedTotalAmount.toFixed(2);
+      if (handlingfee !== undefined)
+        booking.handlingfee = parseFloat(handlingfee).toFixed(2);
 
-    // Add calculated fields (round to 2 decimals)
-    booking.releasefee = platformfee.toFixed(2);
-    booking.recievableamount = receivableAmount.toFixed(2);
-    booking.payableamout = receivableAmount.toFixed(2);
+      // Add calculated fields (round to 2 decimals)
+      booking.releasefee = platformfee.toFixed(2);
+      booking.recievableamount = receivableAmount.toFixed(2);
+      booking.payableamout = receivableAmount.toFixed(2);
+    }
 
     const updatedBooking = await booking.save();
 

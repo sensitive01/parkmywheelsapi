@@ -214,6 +214,9 @@ type: String,
       bikemonthly: { type: String },
       othersmonthly: { type: String },
     },
+    isFos: { type: Boolean, default: false },
+    fosProvider: { type: String, default: "" },
+    fosProofImage: { type: String, default: "" },
   },
   { timestamps: true }
   

@@ -2285,6 +2285,9 @@ const getToggleStates = async (req, res) => {
       valetEnabled: vendor.valetEnabled ?? false,
       valetCharge: vendor.valetCharge ?? "0",
       customerPaymentEnabled: vendor.customerPaymentEnabled ?? true,
+      fosEnabled: vendor.fosEnabled ?? false,
+      fosProviders: Array.isArray(vendor.fosProviders) ? vendor.fosProviders : [],
+      boomBarrierEnabled: vendor.boomBarrierEnabled ?? false,
     });
   } catch (error) {
     console.error("Error fetching toggle states:", error);
