@@ -115,7 +115,7 @@ vendorRoute.delete("/deletebooking/:id", bookingController.deleteBooking);
 vendorRoute.post("/deletebookings/bulk", bookingController.deleteBookingsBulk);
 vendorRoute.post("/bookings/bulk-exit", bulkExitController.bulkExitBookings);
 vendorRoute.put("/update/:id", bookingController.updateBooking);
-vendorRoute.put("/exitvehicle/:id", upload.single("fosProofImage"), bookingController.updateBookingAmountAndHour);
+vendorRoute.put("/exitvehicle/:id", upload.array("fosProofImage", 10), bookingController.updateBookingAmountAndHour);
 vendorRoute.put("/renewmonthl/:id", bookingController.renewSubscription);
 vendorRoute.put("/exitvendorsubscription/:id", bookingController.exitvendorsub);
 //kdhfhd

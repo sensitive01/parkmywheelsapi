@@ -30,6 +30,7 @@
 // module.exports = dbConnect;
 
 const mongoose = require("mongoose");
+const dns = require("dns");
 require("dotenv").config();
 const {
   MONGO_USERNAME,
@@ -65,6 +66,15 @@ const dbConnect = () => {
       mongoURI = `mongodb://${username}:${password}@127.0.0.1:27017/${dbName}?authSource=${authSource}`;
     } else {
       mongoURI = `mongodb://127.0.0.1:27017/${dbName}`;
+    }
+  }
+
+  // Configure reliable DNS servers to resolve MongoDB Atlas SRV records (_mongodb._tcp)
+  if (mongoURI.startsWith("mongodb+srv://")) {
+    try {
+      dns.setServers(["8.8.8.8", "8.8.4.4", "1.1.1.1"]);
+    } catch (e) {
+      console.warn("Could not set DNS servers:", e.message);
     }
   }
 

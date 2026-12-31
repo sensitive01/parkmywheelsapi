@@ -6337,9 +6337,15 @@ exports.updateBookingAmountAndHour = async (req, res) => {
       booking.payableamout = "0.00";
       booking.isFos = true;
       booking.fosProvider = cleanFosProvider;
-      if (req.file) {
-        const fosImageUrl = await uploadImage(req.file.buffer, "bookings/fos-proofs");
-        booking.fosProofImage = fosImageUrl;
+      const fosFiles = Array.isArray(req.files) && req.files.length > 0
+        ? req.files
+        : (req.file ? [req.file] : []);
+      if (fosFiles.length > 0) {
+        const fosImageUrls = await Promise.all(
+          fosFiles.map((file) => uploadImage(file.buffer, "bookings/fos-proofs"))
+        );
+        booking.fosProofImages = fosImageUrls;
+        booking.fosProofImage = fosImageUrls[0] || "";
       }
     } else {
       booking.amount = roundedAmount.toFixed(2);

@@ -83,8 +83,31 @@ const parkingCharges = async (req, res) => {
       }
     }
 
+    const MINIMUM_CHARGE_IDS = new Set(["A", "E", "I"]);
+
     if (existingVendor) {
+      const minGroups = new Map();
+      const regularCharges = [];
+
       charges.forEach((newCharge) => {
+        if (MINIMUM_CHARGE_IDS.has(String(newCharge.chargeid || "").toUpperCase())) {
+          const key = `${newCharge.category}__${newCharge.chargeid}`;
+          if (!minGroups.has(key)) minGroups.set(key, []);
+          minGroups.get(key).push(newCharge);
+        } else {
+          regularCharges.push(newCharge);
+        }
+      });
+
+      minGroups.forEach((rows, key) => {
+        const [category, chargeid] = key.split("__");
+        existingVendor.charges = existingVendor.charges.filter(
+          (c) => !(c.category === category && c.chargeid === chargeid)
+        );
+        rows.forEach((row) => existingVendor.charges.push(row));
+      });
+
+      regularCharges.forEach((newCharge) => {
         const existingCharge = existingVendor.charges.find(
           (charge) => charge.chargeid === newCharge.chargeid
         );
@@ -92,7 +115,7 @@ const parkingCharges = async (req, res) => {
         if (existingCharge) {
           existingCharge.type = newCharge.type || existingCharge.type;
           existingCharge.amount = newCharge.amount || existingCharge.amount;
-          existingCharge.category = newCharge.category || existingCharge.category; 
+          existingCharge.category = newCharge.category || existingCharge.category;
         } else {
           existingVendor.charges.push(newCharge);
         }
