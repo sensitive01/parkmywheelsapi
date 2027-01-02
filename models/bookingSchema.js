@@ -26,6 +26,18 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       default: "0",
     },
+    selectedMinChargeType: {
+      type: String,
+      default: "",
+    },
+    selectedMinChargeHours: {
+      type: Number,
+      default: 0,
+    },
+    selectedMinChargeAmount: {
+      type: String,
+      default: "0",
+    },
     hour: {
       type: String,
     },
