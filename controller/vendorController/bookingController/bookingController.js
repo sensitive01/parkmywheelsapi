@@ -8891,7 +8891,10 @@ exports.uploadVehicleImage = async (req, res) => {
 exports.getVendorFocBookings = async (req, res) => {
   try {
     const { vendorId } = req.params;
-    const { fosProvider, vehicleType, search, startDate, endDate } = req.query;
+    const { fosProvider, vehicleType, search, startDate, endDate, exportAll } = req.query;
+    const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    const isExport = exportAll === "true";
 
     if (!vendorId) {
       return res.status(400).json({ success: false, message: "Vendor ID is required" });
@@ -8921,8 +8924,15 @@ exports.getVendorFocBookings = async (req, res) => {
       ];
     }
 
-    const bookings = await Booking.find(query).sort({ createdAt: -1 }).lean();
-    const enrichedBookings = bookings.map((b) => ({
+    const [totalCount, statsDocs, pagedBookings] = await Promise.all([
+      Booking.countDocuments(query),
+      Booking.find(query, { hour: 1, fosProvider: 1, fosProofImage: 1, fosProofImages: 1 }).lean(),
+      isExport
+        ? Booking.find(query).sort({ createdAt: -1 }).lean()
+        : Booking.find(query).sort({ createdAt: -1 }).skip((pageNum - 1) * limitNum).limit(limitNum).lean(),
+    ]);
+
+    const enrichedBookings = pagedBookings.map((b) => ({
       ...b,
       proofImages: Array.isArray(b.fosProofImages) && b.fosProofImages.length > 0
         ? b.fosProofImages
@@ -8932,18 +8942,25 @@ exports.getVendorFocBookings = async (req, res) => {
     let totalHours = 0;
     let withProofCount = 0;
     const providerSet = new Set();
-    enrichedBookings.forEach((b) => {
+    statsDocs.forEach((b) => {
       const hrs = parseFloat(b.hour);
       if (!Number.isNaN(hrs)) totalHours += hrs;
-      if (b.proofImages.length > 0) withProofCount++;
+      const hasProof = (Array.isArray(b.fosProofImages) && b.fosProofImages.length > 0) || Boolean(b.fosProofImage);
+      if (hasProof) withProofCount++;
       if (b.fosProvider) providerSet.add(b.fosProvider);
     });
 
     return res.status(200).json({
       success: true,
       bookings: enrichedBookings,
+      pagination: {
+        totalCount,
+        page: pageNum,
+        limit: limitNum,
+        totalPages: Math.ceil(totalCount / limitNum) || 1,
+      },
       summary: {
-        totalBookings: enrichedBookings.length,
+        totalBookings: totalCount,
         totalHours: Number(totalHours.toFixed(2)),
         withProofCount,
         uniqueProviders: providerSet.size,

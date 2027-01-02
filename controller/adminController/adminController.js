@@ -2487,7 +2487,11 @@ const getTransactionSummaryV2 = async (req, res) => {
 
 const getFocBookings = async (req, res) => {
   try {
-    const { vendorId, fosProvider, vehicleType, search, startDate, endDate } = req.query;
+    const { vendorId, fosProvider, vehicleType, search, startDate, endDate, exportAll } = req.query;
+    const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    const isExport = exportAll === "true";
+
     const query = { isFos: true };
 
     if (vendorId && vendorId !== "all") query.vendorId = vendorId;
@@ -2514,9 +2518,15 @@ const getFocBookings = async (req, res) => {
       ];
     }
 
-    const bookings = await Booking.find(query).sort({ createdAt: -1 }).lean();
+    const [totalCount, statsDocs, pagedBookings] = await Promise.all([
+      Booking.countDocuments(query),
+      Booking.find(query, { hour: 1, fosProvider: 1, fosProofImage: 1, fosProofImages: 1 }).lean(),
+      isExport
+        ? Booking.find(query).sort({ createdAt: -1 }).lean()
+        : Booking.find(query).sort({ createdAt: -1 }).skip((pageNum - 1) * limitNum).limit(limitNum).lean(),
+    ]);
 
-    const vendorIds = Array.from(new Set(bookings.map((b) => b.vendorId).filter(Boolean)));
+    const vendorIds = Array.from(new Set(pagedBookings.map((b) => b.vendorId).filter(Boolean)));
     const vendorsList = vendorIds.length > 0
       ? await vendorModel.find({ _id: { $in: vendorIds } }, { vendorName: 1, spaceid: 1 }).lean()
       : [];
@@ -2525,7 +2535,7 @@ const getFocBookings = async (req, res) => {
       vendorMap[String(v._id)] = v.vendorName || "";
     });
 
-    const enrichedBookings = bookings.map((b) => ({
+    const enrichedBookings = pagedBookings.map((b) => ({
       ...b,
       vendorName: b.vendorName || vendorMap[String(b.vendorId)] || "",
       proofImages: Array.isArray(b.fosProofImages) && b.fosProofImages.length > 0
@@ -2536,25 +2546,38 @@ const getFocBookings = async (req, res) => {
     let totalHours = 0;
     let withProofCount = 0;
     const providerSet = new Set();
-    enrichedBookings.forEach((b) => {
+    statsDocs.forEach((b) => {
       const hrs = parseFloat(b.hour);
       if (!Number.isNaN(hrs)) totalHours += hrs;
-      if (b.proofImages.length > 0) withProofCount++;
+      const hasProof = (Array.isArray(b.fosProofImages) && b.fosProofImages.length > 0) || Boolean(b.fosProofImage);
+      if (hasProof) withProofCount++;
       if (b.fosProvider) providerSet.add(b.fosProvider);
     });
 
-    const allVendors = await vendorModel.find({ fosEnabled: true }, { vendorName: 1 }).lean();
+    const allVendors = await vendorModel.find({ fosEnabled: true }, { vendorName: 1, fosProviders: 1 }).lean();
+    let finalProviders = Array.from(providerSet);
+    if (vendorId && vendorId !== "all") {
+      const selectedVendorDoc = await vendorModel.findById(vendorId, { fosProviders: 1 }).lean();
+      const configuredProviders = Array.isArray(selectedVendorDoc?.fosProviders) ? selectedVendorDoc.fosProviders : [];
+      finalProviders = Array.from(new Set([...configuredProviders, ...finalProviders]));
+    }
 
     return res.status(200).json({
       success: true,
       bookings: enrichedBookings,
+      pagination: {
+        totalCount,
+        page: pageNum,
+        limit: limitNum,
+        totalPages: Math.ceil(totalCount / limitNum) || 1,
+      },
       summary: {
-        totalBookings: enrichedBookings.length,
+        totalBookings: totalCount,
         totalHours: Number(totalHours.toFixed(2)),
         withProofCount,
         uniqueProviders: providerSet.size,
       },
-      providers: Array.from(providerSet).sort(),
+      providers: finalProviders.sort(),
       vendors: allVendors.map((v) => ({ id: String(v._id), name: v.vendorName || "Unnamed Vendor" })),
     });
   } catch (error) {
