@@ -136,6 +136,7 @@ adminRoute.put(
 
 
 adminRoute.get("/get-vendor-and-user-data", adminController.getVendorAndUserData)
+adminRoute.get("/foc-bookings", adminController.getFocBookings);
 adminRoute.get("/fetch-subscription-list/:planId", adminController.getPlanList)
 adminRoute.get("/fetch-subscriber-list/:vendorId", adminController.getMySubscriberListList)
 

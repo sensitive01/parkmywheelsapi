@@ -910,7 +910,7 @@ const getAllUsers = async (req, res) => {
     const skip = (pageInt - 1) * limitInt;
 
     const totalCount = await userModel.countDocuments(finalQuery);
-    
+
     const users = await userModel.find(finalQuery, '-userPassword')
       .sort({ createdAt: -1 })
       .skip(skip)
@@ -2485,8 +2485,87 @@ const getTransactionSummaryV2 = async (req, res) => {
   }
 };
 
+const getFocBookings = async (req, res) => {
+  try {
+    const { vendorId, fosProvider, vehicleType, search, startDate, endDate } = req.query;
+    const query = { isFos: true };
+
+    if (vendorId && vendorId !== "all") query.vendorId = vendorId;
+    if (fosProvider && fosProvider !== "all") query.fosProvider = fosProvider;
+    if (vehicleType && vehicleType !== "all") query.vehicleType = new RegExp(`^${vehicleType}$`, "i");
+    if (startDate || endDate) {
+      query.createdAt = {};
+      if (startDate) query.createdAt.$gte = new Date(startDate);
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        query.createdAt.$lte = end;
+      }
+    }
+    if (search && String(search).trim()) {
+      const regex = new RegExp(String(search).trim(), "i");
+      query.$or = [
+        { invoiceid: regex },
+        { vehicleNumber: regex },
+        { personName: regex },
+        { mobileNumber: regex },
+        { fosProvider: regex },
+        { vendorName: regex },
+      ];
+    }
+
+    const bookings = await Booking.find(query).sort({ createdAt: -1 }).lean();
+
+    const vendorIds = Array.from(new Set(bookings.map((b) => b.vendorId).filter(Boolean)));
+    const vendorsList = vendorIds.length > 0
+      ? await vendorModel.find({ _id: { $in: vendorIds } }, { vendorName: 1, spaceid: 1 }).lean()
+      : [];
+    const vendorMap = {};
+    vendorsList.forEach((v) => {
+      vendorMap[String(v._id)] = v.vendorName || "";
+    });
+
+    const enrichedBookings = bookings.map((b) => ({
+      ...b,
+      vendorName: b.vendorName || vendorMap[String(b.vendorId)] || "",
+      proofImages: Array.isArray(b.fosProofImages) && b.fosProofImages.length > 0
+        ? b.fosProofImages
+        : (b.fosProofImage ? [b.fosProofImage] : []),
+    }));
+
+    let totalHours = 0;
+    let withProofCount = 0;
+    const providerSet = new Set();
+    enrichedBookings.forEach((b) => {
+      const hrs = parseFloat(b.hour);
+      if (!Number.isNaN(hrs)) totalHours += hrs;
+      if (b.proofImages.length > 0) withProofCount++;
+      if (b.fosProvider) providerSet.add(b.fosProvider);
+    });
+
+    const allVendors = await vendorModel.find({ fosEnabled: true }, { vendorName: 1 }).lean();
+
+    return res.status(200).json({
+      success: true,
+      bookings: enrichedBookings,
+      summary: {
+        totalBookings: enrichedBookings.length,
+        totalHours: Number(totalHours.toFixed(2)),
+        withProofCount,
+        uniqueProviders: providerSet.size,
+      },
+      providers: Array.from(providerSet).sort(),
+      vendors: allVendors.map((v) => ({ id: String(v._id), name: v.vendorName || "Unnamed Vendor" })),
+    });
+  } catch (error) {
+    console.error("Error fetching admin FOC bookings:", error);
+    return res.status(500).json({ success: false, message: "Internal server error", error: error.message });
+  }
+};
+
 module.exports = {
   getBookingSummaryV2,
+  getFocBookings,
   getUserSummaryV2,
   getVendorSpaceSummaryV2,
   getKycSummaryV2,

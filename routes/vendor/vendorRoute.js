@@ -109,6 +109,7 @@ vendorRoute.get("/getbookinguserid/:id", bookingController.getBookingsByuserid);
 vendorRoute.get("/fetchmonthlybook/:id", bookingController.fetchmonthlysubuser);
 
 vendorRoute.get("/getbooking/:id", bookingController.getBookingById);
+vendorRoute.get("/foc-bookings/:vendorId", bookingController.getVendorFocBookings);
 vendorRoute.get("/bookings", bookingController.getAllBookings);
 vendorRoute.get("/booking-filters", bookingController.getBookingFilterOptions);
 vendorRoute.delete("/deletebooking/:id", bookingController.deleteBooking);

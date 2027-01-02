@@ -1345,7 +1345,7 @@ exports.machinecreatebooking = async (req, res) => {
         vehicleType: newBooking.vehicleType,
         personName: newBooking.personName,
         mobileNumber: newBooking.mobileNumber,
-        
+
         paymentMode: newBooking.paymentMode,
         // Transaction details
         bookingAmount: newBooking.amount,
@@ -8885,5 +8885,73 @@ exports.uploadVehicleImage = async (req, res) => {
   } catch (error) {
     console.error("uploadVehicleImage error:", error);
     return res.status(500).json({ error: error.message });
+  }
+};
+
+exports.getVendorFocBookings = async (req, res) => {
+  try {
+    const { vendorId } = req.params;
+    const { fosProvider, vehicleType, search, startDate, endDate } = req.query;
+
+    if (!vendorId) {
+      return res.status(400).json({ success: false, message: "Vendor ID is required" });
+    }
+
+    const query = { vendorId: String(vendorId), isFos: true };
+
+    if (fosProvider && fosProvider !== "all") query.fosProvider = fosProvider;
+    if (vehicleType && vehicleType !== "all") query.vehicleType = new RegExp(`^${vehicleType}$`, "i");
+    if (startDate || endDate) {
+      query.createdAt = {};
+      if (startDate) query.createdAt.$gte = new Date(startDate);
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        query.createdAt.$lte = end;
+      }
+    }
+    if (search && String(search).trim()) {
+      const regex = new RegExp(String(search).trim(), "i");
+      query.$or = [
+        { invoiceid: regex },
+        { vehicleNumber: regex },
+        { personName: regex },
+        { mobileNumber: regex },
+        { fosProvider: regex },
+      ];
+    }
+
+    const bookings = await Booking.find(query).sort({ createdAt: -1 }).lean();
+    const enrichedBookings = bookings.map((b) => ({
+      ...b,
+      proofImages: Array.isArray(b.fosProofImages) && b.fosProofImages.length > 0
+        ? b.fosProofImages
+        : (b.fosProofImage ? [b.fosProofImage] : []),
+    }));
+
+    let totalHours = 0;
+    let withProofCount = 0;
+    const providerSet = new Set();
+    enrichedBookings.forEach((b) => {
+      const hrs = parseFloat(b.hour);
+      if (!Number.isNaN(hrs)) totalHours += hrs;
+      if (b.proofImages.length > 0) withProofCount++;
+      if (b.fosProvider) providerSet.add(b.fosProvider);
+    });
+
+    return res.status(200).json({
+      success: true,
+      bookings: enrichedBookings,
+      summary: {
+        totalBookings: enrichedBookings.length,
+        totalHours: Number(totalHours.toFixed(2)),
+        withProofCount,
+        uniqueProviders: providerSet.size,
+      },
+      providers: Array.from(providerSet).sort(),
+    });
+  } catch (error) {
+    console.error("getVendorFocBookings error:", error);
+    return res.status(500).json({ success: false, message: "Internal server error", error: error.message });
   }
 };
